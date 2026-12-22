@@ -4,72 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>제자리멀리뛰기 분석기</title>
-<meta name="claude:search" content="제자리멀리뛰기 영상을 올리면 자세 인식으로 관절 각도, 팔치기 궤적, 기준 범위 판정과 피드백을 보여주는 분석 도구입니다. 점프를 라벨과 함께 저장하면 기준 범위가 학습됩니다. 스포츠 모션 분석 앱과 비슷합니다.">
+<meta name="claude:search" content="제자리멀리뛰기 영상을 올리면 자세 인식으로 팔 준비 최고점, 최대 앉음, 팔치기 중, 이륙, 착지 5단계를 찾아 관절 각도와 팔치기 궤적을 보여주고, 무너진 자세와 잘한 점을 캡처와 함께 알려주는 정밀 분석 도구입니다. 점프를 저장하면 기준이 학습됩니다.">
 <style>
-:root{--ink:#1b2733;--paper:#eef2f4;--mat:#2f6fb3;--line:#d3dce2;--ok:#2e8b57;--bad:#d4492f}
+:root{--ink:#1b2733;--paper:#eef2f4;--mat:#2f6fb3;--line:#d3dce2;--ok:#1f7a4a;--bad:#c23b22}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 header{background:var(--mat);color:#fff;padding:14px 16px}
-h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:13px;opacity:.85}
-main{max-width:760px;margin:0 auto;padding:14px}
+h1{margin:0;font-size:19px}header p{margin:2px 0 0;font-size:13px;opacity:.9}
+main{max-width:760px;margin:0 auto;padding:14px 14px 40px}
 .btn{display:inline-block;background:var(--ink);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;cursor:pointer}
-.btn.s{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 10px;font-size:13px}
+.btn.s{background:#fff;color:var(--ink);border:1px solid var(--line);padding:7px 11px;font-size:14px}
+.btn.on{background:var(--mat);color:#fff;border-color:var(--mat)}
 .btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
 #st{margin-left:8px;font-size:13px}
 .stage{margin:12px 0 6px;background:#000;border-radius:6px;overflow:hidden}
+.hv{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 canvas{display:block;width:100%;height:auto}
 #sl{width:100%}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
-table{width:100%;border-collapse:collapse;margin:8px 0}
-th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);font-size:14px}
-td.o{color:var(--ok);font-weight:600}td.x{color:var(--bad);font-weight:600}
-.dg{background:#fff;border-left:4px solid var(--mat);padding:8px 12px;margin:6px 0;border-radius:0 6px 6px 0}
-.dg.x{border-color:var(--bad)}
-h2{font-size:16px;margin:18px 0 4px}
+h2{font-size:16px;margin:18px 0 6px}
+.it{display:flex;gap:10px;background:#fff;border-radius:6px;padding:8px;margin:6px 0;border-left:4px solid var(--bad)}
+.it.g{border-color:var(--ok);display:block}
+.it img{width:42%;max-width:220px;border-radius:4px;cursor:pointer;align-self:flex-start}
+.it b{display:block}
+.ph{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.ph div{font-size:11px;text-align:center;cursor:pointer}
+.ph img{width:100%;border-radius:4px;display:block}
 input,select{font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff}
 input[type=number]{width:90px}
 small{color:#566673}
 </style>
 </head>
 <body>
-<header><h1>제자리멀리뛰기 분석기</h1><p>측면에서 전신이 보이게 찍은 영상을 올리세요. 영상은 이 기기 안에서만 처리돼요.</p></header>
+<header><h1>제자리멀리뛰기 분석기</h1><p>측면에서 전신이 보이게 찍은 영상을 올리세요. 정확도가 우선이라 분석에 몇 분 걸릴 수 있어요. 영상은 이 기기 안에서만 처리돼요.</p></header>
 <main>
-<label class="btn" tabindex="0">영상 선택<input type="file" id="f" accept="video/*" hidden></label><span id="st">점프 구간 3~8초 영상이 가장 빨라요</span>
-<div class="stage"><video id="v" muted playsinline hidden></video><canvas id="c" width="640" height="360"></canvas></div>
+<label class="btn" tabindex="0">영상 선택<input type="file" id="f" accept="video/*" hidden></label><span id="st">사진 보관함의 동영상을 바로 고를 수 있어요</span>
+<div class="stage"><video id="v" class="hv" muted playsinline></video><canvas id="c" width="640" height="360"></canvas></div>
 <input type="range" id="sl" min="0" max="0" value="0" aria-label="프레임">
+<div class="row"><button class="btn s" id="pl">▶ 재생</button><button class="btn s" id="pv">◀</button><button class="btn s" id="nx">▶</button><span id="sp"></span></div>
 <div class="row" id="ev"></div>
 <div class="row"><label><input type="checkbox" id="an" checked> 관절 각도</label><label><input type="checkbox" id="tr" checked> 팔치기 궤적</label></div>
 <section id="rep"></section>
-<section id="lrn" hidden>
-<h2>이 점프 저장하고 학습시키기</h2>
-<div class="row"><select id="lb"><option>성공</option><option>뜸</option><option>깔림</option><option>중심 넘어감</option><option>파울</option></select><input type="number" id="ds" placeholder="기록(cm)"><button class="btn" id="sv">저장</button></div>
-</section>
+<section id="lrn" hidden><h2>이 점프 저장하고 학습시키기</h2>
+<div class="row"><select id="lb"><option>성공</option><option>뜸</option><option>깔림</option><option>중심 넘어감</option><option>파울</option></select><input type="number" id="ds" placeholder="기록(cm)"><button class="btn" id="sv">저장</button></div></section>
 <section><h2>학습 데이터</h2><div id="db"></div><div class="row"><button class="btn s" id="ex">내보내기</button></div>
 <small>성공으로 저장한 점프가 5개 이상이면 기준 범위가 그 점프들에 맞춰 바뀌어요.</small></section>
 </main>
 <script type="module">
-const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d');
-const FPS=30,K=['ear','sh','el','wr','hip','kn','an','he','ft'],IDX=[7,11,13,15,23,25,27,29,31];
-// 기준 범위 초안: [최소,최대]. 성공 점프 3개(342/352/362)에서 눈으로 읽은 값이라 직접 고쳐 쓰세요.
+const $=id=>document.getElementById(id),v=$('v'),c=$('c'),x=c.getContext('2d'),FPS=60;
+const PH=[['ai','팔 준비 최고점'],['bi','최대 앉음'],['sw','팔치기 중'],['ti','이륙'],['ld','착지']],PN=Object.fromEntries(PH);
+// 기준 범위 초안: 성공 점프 3개(342/352/362)에서 눈으로 읽은 값이라 직접 고쳐 쓰세요.
 const CK=[
-['heel','최저점 뒤꿈치 들림','%H',[-99,3]],
-['hipOff','골반이 발목보다 앞선 정도','%H',[-99,5]],
-['sync','팔 최고점이 최저점보다 먼저(초)','초',[-.1,.15]],
-['dwell','최저점 체류 시간','초',[0,.2]],
-['armHeel','뒤꿈치 이탈 때 팔 각도(수평 아래)','°',[25,75]],
-['diff','이륙 직후 팔−몸 각도차','°',[-12,15]],
-['body','도약 몸 사선 각도','°',[30,55]]];
-let lm,F=[],E=null,M=null,dir=1,sc=1,db=[];
+['heel','최대 앉음: 뒤꿈치 접지',[-99,3],'bi','최대 앉음에서 뒤꿈치가 바닥에 붙어 있어요. 이 중심을 유지하세요.'],
+['hipOff','최대 앉음: 골반 위치',[-99,5],'bi','골반이 발목보다 앞서지 않고 중심이 발 위에 있어요.'],
+['sync','팔 준비 최고점과 최대 앉음의 타이밍',[-.1,.15],'ai','팔 준비 최고점과 최대 앉음이 거의 동시에 맞아요.'],
+['dwell','최대 앉음에서 출발까지',[0,.25],'bi','앉은 뒤 지체 없이 출발해서 힘이 새지 않아요.'],
+['armHeel','밀기 순간 팔 각도',[25,75],'sw','밀기 순간 팔이 앞-아래로 잘 지나가요.'],
+['diff','이륙 직후 팔과 몸의 정렬',[-12,15],'ti','이륙 직후 팔과 몸이 한 줄로 이어져 힘이 앞으로 가요.'],
+['body','도약 각도',[30,55],'ti','도약 각도가 안정적인 범위예요.']];
+const MSG={up:['ti','팔이 몸 라인보다 가파르게 올라가요. 앞-아래로 끝까지 뻗기 전에 팔이 먼저 올라가면 힘이 위로 가서 뜹니다.'],low:['ti','팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.'],heel:['bi','최대 앉음에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.'],hipOff:['bi','최대 앉음에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.'],early:['ai','팔이 몸보다 너무 먼저 내려가요. 팔과 몸의 최저점을 맞추세요.'],late:['ai','팔이 늦어서 몸이 기다려요. 기다리는 동안 중심이 흐트러집니다.'],dwell:['bi','최대 앉음에서 출발까지 오래 걸려요. 딜레이가 힘을 새게 합니다.'],armHi:['sw','밀기 순간 팔이 아직 몸 쪽에 있거나 너무 위로 가요. 45도 아래로 크게 날리세요.'],bodyLo:['ti','도약 각도가 낮아요. 깔릴 위험이 있어요.'],bodyHi:['ti','도약 각도가 너무 가팔라요. 뜰 위험이 있어요.']};
+let det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
 try{db=JSON.parse(localStorage.getItem('sljdb')||'[]')}catch(e){}
 const st=t=>$('st').textContent=t,med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1]};
-const seek=t=>new Promise(r=>{const h=()=>{v.removeEventListener('seeked',h);r()};v.addEventListener('seeked',h);v.currentTime=t});
-const ang=(a,b,d)=>{const p=Math.atan2(a.y-b.y,a.x-b.x),q=Math.atan2(d.y-b.y,d.x-b.x);let r=Math.abs(p-q)*180/Math.PI;return Math.round(r>180?360-r:r)};
-const rng=(k,d)=>{const a=db.filter(r=>r.l==='성공'&&r.m&&isFinite(r.m[k])).map(r=>r.m[k]);if(a.length<5)return d;
-const m=a.reduce((p,q)=>p+q)/a.length,sd=Math.sqrt(a.reduce((p,q)=>p+(q-m)**2,0)/a.length),w=Math.max(2*sd,(d[1]-d[0])*.1);return[m-w,m+w]};
-
-let det=null,base='',t0=0,iv=null;
-const prog=t=>{base=t;if(!iv){t0=Date.now();iv=setInterval(()=>st(base+' ('+Math.round((Date.now()-t0)/1000)+'초)'),1000)}st(t)};
-const done=()=>{clearInterval(iv);iv=null};
+const fr=()=>Math.round(v.currentTime*FPS);
+const seek=f=>new Promise(r=>{const h=()=>{v.removeEventListener('seeked',h);r()};v.addEventListener('seeked',h);v.currentTime=Math.max(0,Math.min(v.duration-.001,(f+.5)/FPS))});
+const ang=(a,b,d)=>{const p=Math.atan2(a[1]-b[1],a[0]-b[0]),q=Math.atan2(d[1]-b[1],d[0]-b[0]);let r=Math.abs(p-q)*180/Math.PI;return Math.round(r>180?360-r:r)};
+const rng=(k,d)=>{const a=db.filter(r=>r.l==='성공'&&r.m&&isFinite(r.m[k])).map(r=>r.m[k]);if(a.length<5)return d;const m=a.reduce((p,q)=>p+q)/a.length,sd=Math.sqrt(a.reduce((p,q)=>p+(q-m)**2,0)/a.length),w=Math.max(2*sd,(d[1]-d[0])*.1);return[m-w,m+w]};
+const prog=t=>{base=t;if(!iv){t0=Date.now();iv=setInterval(()=>st(base+' ('+Math.round((Date.now()-t0)/1000)+'초)'),1000)}st(t)},done=()=>{clearInterval(iv);iv=null};
 const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',LG='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 const lim=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('시간 초과')),ms))]);
 const ld=u=>new Promise((r,j)=>{const e=document.createElement('script');e.src=u;e.onload=r;e.onerror=()=>j(new Error('스크립트 로드 실패'));document.head.append(e)});
@@ -94,22 +95,24 @@ if(!det){try{det=await lim(initLegacy(),100000)}catch(e){throw new Error('자세
 finally{done()}}
 
 $('f').onchange=async e=>{
-const f=e.target.files[0];if(!f)return;
-try{await load();v.src=URL.createObjectURL(f);await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('이 브라우저가 영상 형식을 열지 못해요. 아이폰은 Safari에서 열거나, mp4로 변환해서 올려주세요.'))});
-const n=Math.min(Math.floor(v.duration*FPS),600),W=v.videoWidth,H=v.videoHeight;
-c.width=Math.min(W,720);c.height=Math.round(c.width*H/W);sc=c.width/W;
-const raw=[];
-for(let i=0;i<n;i++){await seek(i/FPS+.001);const L=await det(i);raw.push(L||raw[raw.length-1]||null);if(i%5===0)st('분석 중 '+Math.round(i/n*100)+'%')}
-build(raw,W,H)}catch(err){st('오류: '+err.message)}};
+const f=e.target.files[0];if(!f)return;v.pause();
+try{await load();v.src=URL.createObjectURL(f);
+await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('이 브라우저가 영상 형식을 열지 못해요. 아이폰은 Safari에서 열어주세요.'))});
+VW=v.videoWidth;VH=v.videoHeight;c.width=Math.min(VW,720);c.height=Math.round(c.width*VH/VW);
+const n=Math.min(Math.floor(v.duration*FPS),FPS*20),raw=[],T=Date.now();
+for(let i=0;i<n;i++){await seek(i);const L=await det(i);raw.push(L||raw[raw.length-1]||null);
+if(i%6===0){const el=(Date.now()-T)/1000;st('정밀 분석 중 '+Math.round(i/n*100)+'% (남은 시간 약 '+Math.round(el/(i+1)*(n-i))+'초)')}}
+await build(raw)}catch(err){st('오류: '+err.message)}};
 
-function build(raw,W,H){
+async function build(raw){
 const first=raw.find(r=>r);if(!first)throw new Error('사람을 찾지 못했어요. 전신이 보이는 측면 영상을 써주세요.');
-raw=raw.map(r=>r||first);
+raw=raw.map(r=>r||first);const K=['ear','sh','el','wr','hip','kn','an','he','ft'],IDX=[7,11,13,15,23,25,27,29,31];
 const vis=s=>raw.reduce((a,r)=>a+IDX.reduce((b,k)=>b+(r[k+s].visibility||0),0),0),s=vis(1)>vis(0)?1:0;
-const P=raw.map(r=>{const o={};K.forEach((k,j)=>{const p=r[IDX[j]+s];o[k]={x:p.x*W,y:p.y*H}});return o});
-F=P.map((_,i)=>{const q={};K.forEach(k=>{let a=0,b=0,n=0;for(let d=-1;d<=1;d++){const p=P[i+d];if(p){a+=p[k].x;b+=p[k].y;n++}}q[k]={x:a/n,y:b/n}});return q});
+const P=raw.map(r=>{const o={};K.forEach((k,j)=>{const p=r[IDX[j]+s];o[k]={x:p.x*VW,y:p.y*VH}});return o});
+F=P.map((_,i)=>{const q={};K.forEach(k=>{let a=0,b=0,n=0;for(let d=-2;d<=2;d++){const p=P[i+d];if(p){a+=p[k].x;b+=p[k].y;n++}}q[k]={x:a/n,y:b/n}});return q});
 analyze();$('sl').max=F.length-1;
-if(!E){st('도약을 찾지 못했어요. 서 있는 자세에서 시작하는 영상인지 확인해주세요.');$('rep').innerHTML='';show(0);return}
+if(!E){st('도약을 찾지 못했어요. 서 있는 자세에서 시작하는 영상인지 확인해주세요.');show(0);return}
+st('캡처 만드는 중…');SN={};for(const[k]of PH)SN[k]=await shot(E[k]);
 st('분석 완료');report();show(E.bi);$('lrn').hidden=false}
 
 function analyze(){
@@ -118,57 +121,58 @@ dir=Math.sign(med(a1.map(f=>f.hip.x))-med(a0.map(f=>f.hip.x)))||1;
 const H=med(a0.map(f=>Math.abs(f.an.y-f.ear.y))),hf=med(a0.map(f=>f.he.y)),tf=med(a0.map(f=>f.ft.y));
 let ti=-1;for(let i=n0;i<N-1;i++)if(F[i].ft.y<tf-.06*H&&F[i].he.y<hf-.06*H&&F[i+1].ft.y<tf-.06*H){ti=i;break}
 if(ti<0)return;
-const s=Math.max(0,ti-Math.round(1.5*FPS));let bi=s;for(let i=s;i<=ti;i++)if(F[i].hip.y>F[bi].hip.y)bi=i;
-let ai=Math.max(0,bi-FPS);const e=Math.min(N-1,bi+9);let t=ai;for(let i=ai;i<=e;i++)if(F[i].wr.y<F[t].wr.y)t=i;ai=t;
-let hi=ti;for(let i=bi;i<=ti;i++)if(F[i].he.y<hf-.025*H){hi=i;break}
-const th=F[bi].hip.y-.03*H;let l=bi,r=bi;while(l>0&&F[l-1].hip.y>th)l--;while(r<N-1&&F[r+1].hip.y>th)r++;
-const armDown=i=>Math.atan2(F[i].wr.y-F[i].sh.y,(F[i].wr.x-F[i].sh.x)*dir)*180/Math.PI;
-const bodyA=i=>Math.atan2(F[i].an.y-F[i].sh.y,(F[i].sh.x-F[i].an.x)*dir)*180/Math.PI;
-const j=Math.min(N-1,ti+1),b=F[bi];
-M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(r-l+1)/FPS,armHeel:armDown(hi),diff:-armDown(j)-bodyA(j),body:bodyA(j)};
-E={ai,bi,hi,ti}}
+let hl=ti;while(hl>0&&F[hl-1].he.y<hf-.02*H)hl--;
+const s0=Math.max(0,hl-Math.round(.8*FPS));let bi=s0;for(let i=s0;i<=hl;i++)if(F[i].hip.y>F[bi].hip.y)bi=i;
+let ai=Math.max(0,bi-FPS),t=ai;for(let i=ai;i<=Math.min(N-1,bi+Math.round(.15*FPS));i++)if(F[i].wr.y<F[t].wr.y)t=i;ai=t;
+const ad=i=>Math.atan2(F[i].wr.y-F[i].sh.y,(F[i].wr.x-F[i].sh.x)*dir)*180/Math.PI,ba=i=>Math.atan2(F[i].an.y-F[i].sh.y,(F[i].sh.x-F[i].an.x)*dir)*180/Math.PI;
+let sw=-1,bd=1e9;for(let i=bi;i<=Math.min(N-1,ti+3);i++){if((F[i].wr.x-F[i].sh.x)*dir<=0)continue;const d=Math.abs(ad(i)-45);if(d<bd){bd=d;sw=i}}
+if(sw<0)sw=hl;
+const a2=Math.min(N-1,ti+Math.round(1.2*FPS));let ap=ti;for(let i=ti;i<=a2;i++)if(F[i].he.y<F[ap].he.y)ap=i;
+const a3=Math.min(N-1,ap+Math.round(.8*FPS));let hm=-1e9;for(let i=ap;i<=a3;i++)hm=Math.max(hm,F[i].he.y);
+let ld=a3;for(let i=ap;i<=a3;i++)if(F[i].he.y>=hm-.03*H){ld=i;break}
+const j=Math.min(N-1,ti+Math.round(FPS/30)),b=F[bi];
+M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:-ad(j)-ba(j),body:ba(j)};
+E={ai,bi,sw,ti,ld,hl}}
 
-const MSG={
-up:'팔이 몸 라인보다 가파르게 올라가요. 앞-아래로 끝까지 뻗기 전에 팔이 먼저 올라가면 힘이 위로 가서 뜹니다.',
-low:'팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.',
-heel:'최저점에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.',
-hipOff:'최저점에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.',
-early:'팔이 몸보다 너무 먼저 내려가요. 팔과 몸의 최저점을 맞추세요.',
-late:'팔이 늦어서 몸이 기다려요. 기다리는 동안 중심이 흐트러집니다.',
-dwell:'최저점에 머무는 시간이 길어요. 앉은 뒤 딜레이가 힘을 새게 합니다.'};
 function report(){
-const bad={};let h='<table><tr><th>항목</th><th>값</th><th>기준</th><th></th></tr>';
-CK.forEach(([k,n,u,d])=>{const r=rng(k,d),v=M[k],ok=v>=r[0]&&v<=r[1];bad[k]=!ok?(v<r[0]?-1:1):0;
-const f=a=>Math.abs(a)>=99?'':(u==='초'?a.toFixed(2):Math.round(a));
-h+=`<tr><td>${n}</td><td>${u==='초'?v.toFixed(2):Math.round(v)}${u}</td><td>${r[0]<=-99?f(r[1])+' 이하':f(r[0])+'~'+f(r[1])}</td><td class="${ok?'o':'x'}">${ok?'범위 안':'벗어남'}</td></tr>`});
-const g=[];
-if(bad.heel)g.push(MSG.heel);if(bad.hipOff)g.push(MSG.hipOff);
-if(bad.sync>0)g.push(MSG.early);if(bad.sync<0)g.push(MSG.late);if(bad.dwell)g.push(MSG.dwell);
-if(bad.diff>0)g.push(MSG.up);if(bad.diff<0)g.push(MSG.low);
-const d=g.length?g.map(t=>`<div class="dg x">${t}</div>`).join(''):'<div class="dg">기준 범위 안이에요. 안정적인 점프입니다.</div>';
-$('rep').innerHTML='<h2>분석 결과</h2>'+(g.length?'<small>앞 단계 문제가 뒤 단계를 만들어요. 위에서부터 고치세요.</small>':'')+d+h+'</table>';
-$('ev').innerHTML='';[['팔 최고점','ai'],['최저점','bi'],['뒤꿈치 이탈','hi'],['이륙','ti']].forEach(([n,k])=>{const b=document.createElement('button');b.className='btn s';b.textContent=n;b.onclick=()=>show(E[k]);$('ev').append(b)})}
+const bad={},ok=[],fx=[];
+CK.forEach(([k,n,d,ph,g])=>{const r=rng(k,d),val=M[k];bad[k]=val<r[0]?-1:val>r[1]?1:0;if(!bad[k])ok.push([ph,n,g])});
+const add=m=>fx.push(MSG[m]);
+if(bad.heel)add('heel');if(bad.hipOff)add('hipOff');if(bad.sync>0)add('early');if(bad.sync<0)add('late');if(bad.dwell)add('dwell');
+if(bad.armHeel)add('armHi');if(bad.diff>0)add('up');if(bad.diff<0)add('low');if(bad.body<0)add('bodyLo');if(bad.body>0)add('bodyHi');
+const it=(ph,h,cls)=>`<div class="it ${cls}"><img src="${SN[ph]}" data-f="${E[ph]}" alt="${PN[ph]}"><div><b>${PN[ph]}</b>${h}</div></div>`;
+let h='<h2>고칠 점</h2>'+(fx.length?'<small>앞 단계 문제가 뒤 단계를 만들어요. 위에서부터 고치세요.</small>'+fx.sort((a,b)=>PH.findIndex(p=>p[0]===a[0])-PH.findIndex(p=>p[0]===b[0])).map(([ph,m])=>it(ph,m,'')).join(''):'<div class="it g">기준 범위를 벗어난 곳이 없어요.</div>');
+h+='<h2>잘한 점 (이 자세를 유지하세요)</h2>'+(ok.length?ok.map(([ph,n,g])=>`<div class="it g"><b>${n}</b>${g}</div>`).join(''):'<div class="it g">아직 기준을 채운 항목이 없어요.</div>');
+h+='<h2>5단계 캡처</h2><div class="ph">'+PH.map(([k,n])=>`<div data-f="${E[k]}"><img src="${SN[k]}" alt="${n}">${n}</div>`).join('')+'</div>';
+$('rep').innerHTML=h;$('rep').querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});show(+e.dataset.f)});
+$('ev').innerHTML='';PH.forEach(([k,n])=>{const b=document.createElement('button');b.className='btn s';b.textContent=n;b.onclick=()=>show(E[k]);$('ev').append(b)})}
 
-async function show(i){$('sl').value=i;await seek(i/FPS+.001);draw(i)}
-$('sl').oninput=e=>show(+e.target.value);$('an').onchange=$('tr').onchange=()=>draw(+$('sl').value);
-function draw(i){
-x.drawImage(v,0,0,c.width,c.height);if(!F[i])return;
-const f=F[i],p=k=>({x:f[k].x*sc,y:f[k].y*sc});
-if($('tr').checked&&E){const a=Math.max(0,E.ai-4),b=Math.min(F.length-1,E.ti+12);x.lineWidth=5;x.lineCap='round';
-for(let j=a;j<b;j++){x.strokeStyle=`hsl(${210-170*(j-a)/(b-a)},95%,58%)`;x.beginPath();x.moveTo(F[j].wr.x*sc,F[j].wr.y*sc);x.lineTo(F[j+1].wr.x*sc,F[j+1].wr.y*sc);x.stroke()}}
-x.lineWidth=3;x.strokeStyle='#fff';
-[['ear','sh'],['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','ft'],['an','he']].forEach(([a,b])=>{x.beginPath();x.moveTo(p(a).x,p(a).y);x.lineTo(p(b).x,p(b).y);x.stroke()});
-K.forEach(k=>{x.fillStyle='#f2b705';x.beginPath();x.arc(p(k).x,p(k).y,4,0,7);x.fill()});
-if($('an').checked){x.font='bold 13px system-ui';x.lineWidth=3;
+function render(g,w,h,i){
+const s=w/VW;g.drawImage(v,0,0,w,h);if(!F[i])return;
+const f=F[i],p=k=>[f[k].x*s,f[k].y*s];
+if($('tr').checked&&E){g.lineWidth=Math.max(3,w/150);g.lineCap='round';const a=E.ai,b=E.ld;
+for(let j=a;j<b;j++){g.strokeStyle=`hsl(${210-170*(j-a)/(b-a)},95%,58%)`;g.beginPath();g.moveTo(F[j].wr.x*s,F[j].wr.y*s);g.lineTo(F[j+1].wr.x*s,F[j+1].wr.y*s);g.stroke()}}
+g.lineWidth=Math.max(2,w/220);g.strokeStyle='#fff';
+[['ear','sh'],['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','ft'],['an','he']].forEach(([a,b])=>{g.beginPath();g.moveTo(...p(a));g.lineTo(...p(b));g.stroke()});
+['ear','sh','el','wr','hip','kn','an','he','ft'].forEach(k=>{g.fillStyle='#f2b705';g.beginPath();g.arc(...p(k),Math.max(3,w/160),0,7);g.fill()});
+if($('an').checked){g.font='bold '+Math.max(12,w/48)+'px system-ui';g.lineWidth=3;
 [['el','sh','el','wr'],['sh','hip','sh','el'],['hip','sh','hip','kn'],['kn','hip','kn','an'],['an','kn','an','ft']].forEach(([k,a,b,d])=>{
-const t=ang(p(a),p(b),p(d))+'°',q=p(k);x.strokeStyle='#000';x.fillStyle='#fff';x.strokeText(t,q.x+8,q.y-6);x.fillText(t,q.x+8,q.y-6)})}}
+const t=ang(p(a),p(b),p(d))+'°',q=p(k);g.strokeStyle='#000';g.fillStyle='#fff';g.strokeText(t,q[0]+8,q[1]-6);g.fillText(t,q[0]+8,q[1]-6)})}}
+const draw=()=>render(x,c.width,c.height,Math.min(F.length-1,fr()));
+async function shot(f){await seek(f);const o=document.createElement('canvas');o.width=480;o.height=Math.round(480*VH/VW);render(o.getContext('2d'),480,o.height,f);return o.toDataURL('image/jpeg',.82)}
+async function show(f){v.pause();$('sl').value=f;await seek(f);draw()}
+$('sl').oninput=e=>show(+e.target.value);$('pv').onclick=()=>show(fr()-1);$('nx').onclick=()=>show(fr()+1);
+$('an').onchange=$('tr').onchange=()=>{if(F.length)draw()};
+function tick(){draw();$('sl').value=fr();if(!v.paused&&!v.ended)raf=requestAnimationFrame(tick)}
+v.onpause=v.onended=()=>{$('pl').textContent='▶ 재생';if(F.length)draw()};
+$('pl').onclick=()=>{if(!F.length)return;if(v.paused){if(v.ended)v.currentTime=0;v.play();$('pl').textContent='⏸ 정지';tick()}else v.pause()};
+[1,.5,.25].forEach(r=>{const b=document.createElement('button');b.className='btn s'+(r===1?' on':'');b.textContent=r+'배속';b.onclick=()=>{v.playbackRate=r;[...$('sp').children].forEach(e=>e.classList.toggle('on',e===b))};$('sp').append(b)});
 
-$('sv').onclick=()=>{if(!M)return;db.push({l:$('lb').value,d:+$('ds').value||null,m:M});save();$('sv').textContent='저장됨'; setTimeout(()=>$('sv').textContent='저장',1200)};
+$('sv').onclick=()=>{if(!M)return;db.push({l:$('lb').value,d:+$('ds').value||null,m:M});try{localStorage.setItem('sljdb',JSON.stringify(db))}catch(e){}rdb();$('sv').textContent='저장됨';setTimeout(()=>$('sv').textContent='저장',1200)};
 $('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='slj-data.json';a.click()};
-function save(){try{localStorage.setItem('sljdb',JSON.stringify(db))}catch(e){}renderDb()}
-function renderDb(){const n={};db.forEach(r=>n[r.l]=(n[r.l]||0)+1);const s=n['성공']||0;
-$('db').innerHTML=db.length?Object.entries(n).map(([k,v])=>k+' '+v+'개').join(', ')+'<br><small>'+(s>=5?'성공 점프 기준으로 범위를 조정하는 중이에요.':'기본 기준을 쓰는 중이에요. 성공 '+(5-s)+'개 더 필요해요.')+'</small>':'<small>아직 저장한 점프가 없어요. 분석 후 라벨을 붙여 저장하세요.</small>'}
-renderDb();
+function rdb(){const n={};db.forEach(r=>n[r.l]=(n[r.l]||0)+1);const s=n['성공']||0;
+$('db').innerHTML=db.length?Object.entries(n).map(([k,q])=>k+' '+q+'개').join(', ')+'<br><small>'+(s>=5?'성공 점프 기준으로 범위를 조정하는 중이에요.':'기본 기준을 쓰는 중이에요. 성공 '+(5-s)+'개 더 필요해요.')+'</small>':'<small>아직 저장한 점프가 없어요. 분석 후 라벨을 붙여 저장하세요.</small>'}
+rdb();
 </script>
 </body>
 </html>
