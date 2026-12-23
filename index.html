@@ -63,7 +63,7 @@ const CK=[
 ['diff','이륙 직후 팔과 몸의 정렬',[-12,15],'ti','이륙 직후 팔과 몸이 한 줄로 이어져 힘이 앞으로 가요.'],
 ['body','도약 각도',[30,55],'ti','도약 각도가 안정적인 범위예요.']];
 const MSG={up:['ti','팔이 몸 라인보다 가파르게 올라가요. 앞-아래로 끝까지 뻗기 전에 팔이 먼저 올라가면 힘이 위로 가서 뜹니다.'],low:['ti','팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.'],heel:['bi','최대 앉음에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.'],hipOff:['bi','최대 앉음에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.'],early:['ai','팔이 내려오기 시작한 순간이 최대 앉음보다 앞서요. 몸이 다 앉기 전에 팔이 먼저 내려가요. 팔을 뒤에 유지하다가 다 앉는 순간에 보내세요.'],late:['ai','몸이 최대로 앉은 뒤에도 팔이 한참 뒤에야 내려오기 시작해요. 몸이 기다리는 동안 중심이 흐트러집니다.'],dwell:['bi','최대 앉음에서 출발까지 오래 걸려요. 딜레이가 힘을 새게 합니다.'],armHi:['hl','이 사진은 뒤꿈치가 떨어지는 순간이에요. 이때 팔이 앞-아래로 나가 있어야 하는데, 아직 몸 쪽에 붙어 있거나 이미 위로 올라가 있어요.'],bodyLo:['ti','도약 각도가 낮아요. 깔릴 위험이 있어요.'],bodyHi:['ti','도약 각도가 너무 가팔라요. 뜰 위험이 있어요.']};
-let det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
+let TS=0,det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
 try{db=JSON.parse(localStorage.getItem('sljdb')||'[]')}catch(e){}
 const st=t=>$('st').textContent=t,med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1]};
 const fr=()=>Math.round(v.currentTime*FPS);
@@ -81,7 +81,7 @@ const fs=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@med
 prog('모델 받는 중');const r=await fetch(MODEL);if(!r.ok)throw new Error('HTTP '+r.status);
 const buf=new Uint8Array(await r.arrayBuffer());prog('모델 준비 중');
 const l=await PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:'CPU'},runningMode:'VIDEO',numPoses:1});
-return async i=>l.detectForVideo(v,Math.round(i*1000/FPS)+i).landmarks[0]}
+return async()=>l.detectForVideo(v,TS+=34).landmarks[0]}
 async function initLegacy(){
 prog('보조 엔진 받는 중');await ld(LG+'pose.js');
 const p=new Pose({locateFile:f=>LG+f});let last=null;
@@ -95,7 +95,8 @@ if(!det){try{det=await lim(initLegacy(),100000)}catch(e){throw new Error('자세
 finally{done()}}
 
 $('f').onchange=async e=>{
-const f=e.target.files[0];if(!f)return;v.pause();
+const f=e.target.files[0];e.target.value='';if(!f)return;v.pause();cancelAnimationFrame(raf);
+if(v.src)URL.revokeObjectURL(v.src);F=[];E=null;M=null;SN={};['rep','ev'].forEach(k=>$(k).innerHTML='');$('lrn').hidden=true;$('sl').value=0;
 try{await load();v.src=URL.createObjectURL(f);
 await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('이 브라우저가 영상 형식을 열지 못해요. 아이폰은 Safari에서 열어주세요.'))});
 VW=v.videoWidth;VH=v.videoHeight;c.width=Math.min(VW,720);c.height=Math.round(c.width*VH/VW);
@@ -113,7 +114,7 @@ F=P.map((_,i)=>{const q={};K.forEach(k=>{let a=0,b=0,n=0;for(let d=-2;d<=2;d++){
 analyze();$('sl').max=F.length-1;
 if(!E){st('도약을 찾지 못했어요. 서 있는 자세에서 시작하는 영상인지 확인해주세요.');show(0);return}
 st('캡처 만드는 중…');SN={};for(const k of ORD)SN[k]=await shot(E[k]);
-st('분석 완료');report();show(E.bi);$('lrn').hidden=false}
+st('분석 완료');report();show(0);$('lrn').hidden=false}
 
 function analyze(){
 E=null;M=null;const N=F.length,n0=Math.max(3,Math.round(N*.12)),a0=F.slice(0,n0),a1=F.slice(-n0);
@@ -134,7 +135,7 @@ const a2=Math.min(N-1,ti+Math.round(1.2*FPS));let ap=ti;for(let i=ti;i<=a2;i++)i
 const a3=Math.min(N-1,ap+Math.round(.8*FPS));let hm=-1e9;for(let i=ap;i<=a3;i++)hm=Math.max(hm,F[i].he.y);
 let ld=a3;for(let i=ap;i<=a3;i++)if(F[i].he.y>=hm-.03*H){ld=i;break}
 const j=Math.min(N-1,ti+Math.round(FPS/30)),b=F[bi];
-M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:-ad(j)-ba(j),body:ba(j)};
+M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:-ad(j)-ba(j),body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
 E={ai,bi,sw,ti,ld,hl}}
 
 function report(){
@@ -145,8 +146,13 @@ const add=(m,k)=>fx.push([...MSG[m],k]);
 if(bad.heel)add('heel','heel');if(bad.hipOff)add('hipOff','hipOff');if(bad.sync>0)add('early','sync');if(bad.sync<0)add('late','sync');if(bad.dwell)add('dwell','dwell');
 if(bad.armHeel)add('armHi','armHeel');if(bad.diff>0)add('up','diff');if(bad.diff<0)add('low','diff');if(bad.body<0)add('bodyLo','body');if(bad.body>0)add('bodyHi','body');
 const it=(ph,h)=>`<div class="it"><img src="${SN[ph]}" data-f="${E[ph]}" alt="${PN[ph]}"><div><b>${PN[ph]}</b>${h}</div></div>`;
+const pre=!(bad.heel||bad.hipOff||bad.sync);let sp='<h2>속도 점수</h2>';
+if(!pre)sp+='<div class="it g" style="border-color:var(--bad)">먼저 <b>앉음(뒤꿈치 접지, 골반 위치)과 팔 타이밍</b>부터 고치세요. 그게 맞은 뒤에 속도를 봐요.</div>';
+else{const sr=rng('speed',[0,.35]);
+sp+=`<div class="it g"><b>${M.speed.toFixed(2)}초</b>팔이 내려오기 직전부터 이륙까지 걸린 시간이에요. 짧을수록 좋아요.<small> 팔 내려오기→뒤꿈치 이탈 ${M.s1.toFixed(2)}초 · 뒤꿈치 이탈→이륙 ${M.s2.toFixed(2)}초</small></div>`;
+if(M.speed>sr[1])sp+=`<div class="it g" style="border-color:var(--bad)"><b>너무 느려요</b>${M.s1>M.s2?'팔이 돌아오는 구간이 길어요. 앉은 뒤 팔을 지체 없이 보내세요.':'발로 미는 구간이 길어요. 밀기를 더 빠르게 터뜨리세요.'}</div>`}
 let h='<h2>고칠 점</h2>'+(fx.length?'<small>앞 단계 문제가 뒤 단계를 만들어요. 위에서부터 고치세요.</small>'+fx.sort((a,b)=>ORD.indexOf(a[0])-ORD.indexOf(b[0])).map(([ph,m,k])=>it(ph,m+vt(k))).join(''):'<div class="it g">기준 범위를 벗어난 곳이 없어요.</div>');
-h+='<h2>잘한 점 (이 자세를 유지하세요)</h2>'+(ok.length?ok.map(([ph,n,g,k])=>`<div class="it g"><b>${n}</b>${g}${vt(k)}</div>`).join(''):'<div class="it g">아직 기준을 채운 항목이 없어요.</div>');
+h+=sp+'<h2>잘한 점 (이 자세를 유지하세요)</h2>'+(ok.length?ok.map(([ph,n,g,k])=>`<div class="it g"><b>${n}</b>${g}${vt(k)}</div>`).join(''):'<div class="it g">아직 기준을 채운 항목이 없어요.</div>');
 h+='<h2>5단계 캡처</h2><div class="ph">'+PH.map(([k,n])=>`<div data-f="${E[k]}"><img src="${SN[k]}" alt="${n}">${n}</div>`).join('')+'</div>';
 $('rep').innerHTML=h;$('rep').querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});show(+e.dataset.f)});
 $('ev').innerHTML='';PH.forEach(([k,n])=>{const b=document.createElement('button');b.className='btn s';b.textContent=n;b.onclick=()=>show(E[k]);$('ev').append(b)})}
