@@ -62,7 +62,7 @@ const CK=[
 ['armHeel','밀기 순간 팔 각도',[25,75],'hl','밀기 순간 팔이 앞-아래로 잘 지나가요.'],
 ['diff','이륙 직후 팔과 몸의 정렬',[-12,15],'ti','이륙 직후 팔과 몸이 한 줄로 이어져 힘이 앞으로 가요.'],
 ['body','도약 각도',[30,55],'ti','도약 각도가 안정적인 범위예요.']];
-const MSG={up:['ti','팔이 몸 라인보다 가파르게 올라가요. 앞-아래로 끝까지 뻗기 전에 팔이 먼저 올라가면 힘이 위로 가서 뜹니다.'],low:['ti','팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.'],heel:['bi','최대 앉음에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.'],hipOff:['bi','최대 앉음에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.'],early:['ai','팔이 내려오기 시작한 순간이 최대 앉음보다 앞서요. 몸이 다 앉기 전에 팔이 먼저 내려가요. 팔을 뒤에 유지하다가 다 앉는 순간에 보내세요.'],late:['ai','몸이 최대로 앉은 뒤에도 팔이 한참 뒤에야 내려오기 시작해요. 몸이 기다리는 동안 중심이 흐트러집니다.'],dwell:['bi','최대 앉음에서 출발까지 오래 걸려요. 딜레이가 힘을 새게 합니다.'],armHi:['hl','이 사진은 뒤꿈치가 떨어지는 순간이에요. 이때 팔이 앞-아래로 나가 있어야 하는데, 아직 몸 쪽에 붙어 있거나 이미 위로 올라가 있어요.'],bodyLo:['ti','도약 각도가 낮아요. 깔릴 위험이 있어요.'],bodyHi:['ti','도약 각도가 너무 가팔라요. 뜰 위험이 있어요.']};
+const MSG={up:['ti','이륙 직후 팔이 몸 라인보다 가파르게 위로 올라가요. 45도 아래로 크게 날리는 구간이 짧아서 팔이 일찍 위로 가고, 그러면 힘이 위로 가서 뜹니다.'],low:['ti','팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.'],heel:['bi','최대 앉음에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.'],hipOff:['bi','최대 앉음에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.'],early:['ai','팔이 내려오기 시작한 순간이 최대 앉음보다 앞서요. 몸이 다 앉기 전에 팔이 먼저 내려가요. 팔을 뒤에 유지하다가 다 앉는 순간에 보내세요.'],late:['ai','몸이 최대로 앉은 뒤에도 팔이 한참 뒤에야 내려오기 시작해요. 몸이 기다리는 동안 중심이 흐트러집니다.'],dwell:['bi','최대 앉음에서 출발까지 오래 걸려요. 딜레이가 힘을 새게 합니다.'],armHi:['hl','이 사진은 뒤꿈치가 떨어지는 순간이에요. 이때 팔이 앞-아래로 나가 있어야 하는데, 아직 몸 쪽에 붙어 있거나 이미 위로 올라가 있어요.'],bodyLo:['ti','도약 각도가 낮아요. 깔릴 위험이 있어요.'],bodyHi:['ti','도약 각도가 너무 가팔라요. 뜰 위험이 있어요.']};
 let TS=0,det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
 try{db=JSON.parse(localStorage.getItem('sljdb')||'[]')}catch(e){}
 const st=t=>$('st').textContent=t,med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1]};
@@ -135,7 +135,9 @@ const a2=Math.min(N-1,ti+Math.round(1.2*FPS));let ap=ti;for(let i=ti;i<=a2;i++)i
 const a3=Math.min(N-1,ap+Math.round(.8*FPS));let hm=-1e9;for(let i=ap;i<=a3;i++)hm=Math.max(hm,F[i].he.y);
 let ld=a3;for(let i=ap;i<=a3;i++)if(F[i].he.y>=hm-.03*H){ld=i;break}
 const j=Math.min(N-1,ti+Math.round(FPS/30)),b=F[bi];
-M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:-ad(j)-ba(j),body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
+let df=-1e9;for(let i=ti;i<=Math.min(N-1,ti+Math.round(.12*FPS));i++)if((F[i].wr.x-F[i].sh.x)*dir>0)df=Math.max(df,-ad(i)-ba(i));
+if(df<-1e8)df=-ad(j)-ba(j);
+M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:df,body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
 E={ai,bi,sw,ti,ld,hl}}
 
 function report(){
