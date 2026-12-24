@@ -83,13 +83,13 @@ const fs=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@med
 prog('모델 받는 중');const r=await fetch(MODEL);if(!r.ok)throw new Error('HTTP '+r.status);
 const buf=new Uint8Array(await r.arrayBuffer());prog('모델 준비 중');
 const l=await PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:'CPU'},runningMode:'VIDEO',numPoses:1});
-return async()=>l.detectForVideo(v,TS+=34).landmarks[0]}
+const fn=async()=>l.detectForVideo(v,TS+=34).landmarks[0];fn.reset=async()=>{try{await l.setOptions({runningMode:'IMAGE'});await l.setOptions({runningMode:'VIDEO'})}catch(e){}};return fn}
 async function initLegacy(){
 prog('보조 엔진 받는 중');await ld(LG+'pose.js');
 const p=new Pose({locateFile:f=>LG+f});let last=null;
 p.setOptions({modelComplexity:1,smoothLandmarks:false});p.onResults(r=>{last=r.poseLandmarks||null});
 prog('보조 엔진 준비 중');await p.initialize();
-return async()=>{last=null;await p.send({image:v});return last}}
+const fn=async()=>{last=null;await p.send({image:v});return last};fn.reset=async()=>{try{p.reset()}catch(e){}};return fn}
 async function load(){
 if(det)return;
 try{try{det=await lim(initTasks(),70000)}catch(e){det=null}
@@ -99,7 +99,7 @@ finally{done()}}
 $('f').onchange=async e=>{
 const f=e.target.files[0];e.target.value='';if(!f)return;v.pause();cancelAnimationFrame(raf);
 if(v.src)URL.revokeObjectURL(v.src);F=[];E=null;M=null;SN={};['rep','ev'].forEach(k=>$(k).innerHTML='');$('lrn').hidden=true;$('sl').value=0;
-try{await load();v.src=URL.createObjectURL(f);
+try{await load();if(det.reset)await det.reset();v.src=URL.createObjectURL(f);
 await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('이 브라우저가 영상 형식을 열지 못해요. 아이폰은 Safari에서 열어주세요.'))});
 VW=v.videoWidth;VH=v.videoHeight;c.width=Math.min(VW,720);c.height=Math.round(c.width*VH/VW);
 const n=Math.min(Math.floor(v.duration*FPS),FPS*20),raw=[],T=Date.now();
@@ -124,9 +124,9 @@ dir=Math.sign(med(a1.map(f=>f.hip.x))-med(a0.map(f=>f.hip.x)))||1;
 const H=med(a0.map(f=>Math.abs(f.an.y-f.ear.y))),hf=med(a0.map(f=>f.he.y)),tf=med(a0.map(f=>f.ft.y));
 let ti=-1;for(let i=n0;i<N-1;i++)if(F[i].ft.y<tf-.06*H&&F[i].he.y<hf-.06*H&&F[i+1].ft.y<tf-.06*H){ti=i;break}
 if(ti<0)return;
-const rl=i=>(F[i].ft.y-F[i].he.y)/H,r0=med(a0.map(f=>(f.ft.y-f.he.y)/H));
+const an0=med(a0.map(f=>f.an.y));
 const s0=Math.max(0,ti-Math.round(.8*FPS));let bi=s0;for(let i=s0;i<=ti;i++)if(F[i].hip.y>F[bi].hip.y)bi=i;
-let hl=ti;for(let i=bi;i<ti;i++)if([0,1,2].every(d=>rl(Math.min(N-1,i+d))-r0>.04)){hl=i;break}
+let hl=ti;for(let i=bi;i<ti;i++)if([0,1,2].every(d=>F[Math.min(N-1,i+d)].an.y<F[bi].an.y-.03*H)){hl=i;break}
 const el=i=>(F[i].sh.y-F[i].wr.y)/H,w0=Math.max(0,bi-FPS),w1=Math.min(N-1,bi+Math.round(.3*FPS));
 let t=w0;for(let i=w0;i<=w1;i++)if(el(i)>el(t))t=i;
 const pk=el(t);let r=t;while(r<w1&&el(r)>pk-.04)r++;
@@ -140,7 +140,7 @@ let ld=a3;for(let i=ap;i<=a3;i++)if(F[i].he.y>=hm-.03*H){ld=i;break}
 const j=Math.min(N-1,ti+Math.round(FPS/30)),b=F[bi];
 let df=-1e9;for(let i=ti;i<=Math.min(N-1,ti+Math.round(.12*FPS));i++)if((F[i].wr.x-F[i].sh.x)*dir>0)df=Math.max(df,-ad(i)-ba(i));
 if(df<-1e8)df=-ad(j)-ba(j);
-M={heel:Math.max(0,(hf-b.he.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:df,body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
+M={heel:Math.max(0,(an0-b.an.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:ad(hl),diff:df,body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
 E={ai,bi,sw,ti,ld,hl,ok:ai<=hl&&bi<=hl&&hl<=ti&&ai<=ti}}
 
 function report(){
