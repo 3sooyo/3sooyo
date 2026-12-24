@@ -43,6 +43,7 @@ small{color:#566673}
 <input type="range" id="sl" min="0" max="0" value="0" aria-label="프레임">
 <div class="row"><button class="btn s" id="pl">▶ 재생</button><button class="btn s" id="pv">◀</button><button class="btn s" id="nx">▶</button><span id="sp"></span></div>
 <div class="row" id="ev"></div>
+<div class="row"><select id="pe"><option value="ai">팔 준비 최고점</option><option value="bi">최대 앉음</option><option value="sw">팔치기 중</option><option value="ti">이륙</option><option value="ld">착지</option></select><button class="btn s" id="fx">현재 프레임을 이 단계로 지정</button><button class="btn s" id="fxr">자동으로 되돌리기</button></div>
 <div class="row"><label><input type="checkbox" id="an" checked> 관절 각도</label><label><input type="checkbox" id="tr" checked> 팔치기 궤적</label><label><input type="checkbox" id="vl"> 측정값 보기(기준 만들 때만)</label></div>
 <section id="rep"></section>
 <section id="lrn" hidden><h2>이 점프 저장하고 학습시키기</h2>
@@ -63,7 +64,7 @@ const CK=[
 ['diff','이륙 직후 팔과 몸의 정렬',[-12,15],'ti','이륙 직후 팔과 몸이 한 줄로 이어져 힘이 앞으로 가요.'],
 ['body','도약 각도',[30,55],'ti','도약 각도가 안정적인 범위예요.']];
 const MSG={up:['ti','이륙 직후 팔이 몸 라인보다 가파르게 위로 올라가요. 45도 아래로 크게 날리는 구간이 짧아서 팔이 일찍 위로 가고, 그러면 힘이 위로 가서 뜹니다.'],low:['ti','팔이 몸 라인보다 낮아요. 뒤에서 크게 시작하지 못하거나 팔이 처지면 낮게 깔립니다.'],heel:['bi','최대 앉음에서 뒤꿈치가 떠요. 중심이 앞으로 가서 이후 모든 구간이 흔들립니다.'],hipOff:['bi','최대 앉음에서 골반이 발목보다 앞서요. 중심이 이미 넘어간 상태입니다.'],early:['ai','팔이 내려오기 시작한 순간이 최대 앉음보다 앞서요. 몸이 다 앉기 전에 팔이 먼저 내려가요. 팔을 뒤에 유지하다가 다 앉는 순간에 보내세요.'],late:['ai','몸이 최대로 앉은 뒤에도 팔이 한참 뒤에야 내려오기 시작해요. 몸이 기다리는 동안 중심이 흐트러집니다.'],dwell:['bi','최대 앉음에서 출발까지 오래 걸려요. 딜레이가 힘을 새게 합니다.'],armHi:['sw','팔이 아래로 충분히 내려가지 못해요. 팔치기 각이 작아요. 45도 아래 이상으로 크게 날리세요.'],bodyLo:['ti','도약 각도가 낮아요. 깔릴 위험이 있어요.'],bodyHi:['ti','도약 각도가 너무 가팔라요. 뜰 위험이 있어요.']};
-let TS=0,det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
+let OV={},E0=null,TS=0,det=null,lm,F=[],E=null,M=null,dir=1,VW=1,VH=1,db=[],SN={},base='',t0=0,iv=null,raf=0;
 try{db=JSON.parse(localStorage.getItem('sljdb')||'[]')}catch(e){}
 const st=t=>$('st').textContent=t,med=a=>{a=[...a].sort((p,q)=>p-q);return a[a.length>>1]};
 const fr=()=>Math.round(v.currentTime*FPS);
@@ -98,7 +99,7 @@ finally{done()}}
 
 $('f').onchange=async e=>{
 const f=e.target.files[0];e.target.value='';if(!f)return;v.pause();cancelAnimationFrame(raf);
-if(v.src)URL.revokeObjectURL(v.src);F=[];E=null;M=null;SN={};['rep','ev'].forEach(k=>$(k).innerHTML='');$('lrn').hidden=true;$('sl').value=0;
+if(v.src)URL.revokeObjectURL(v.src);F=[];E=null;M=null;SN={};OV={};E0=null;['rep','ev'].forEach(k=>$(k).innerHTML='');$('lrn').hidden=true;$('sl').value=0;
 try{await load();if(det.reset)await det.reset();v.src=URL.createObjectURL(f);
 await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('이 브라우저가 영상 형식을 열지 못해요. 아이폰은 Safari에서 열어주세요.'))});
 VW=v.videoWidth;VH=v.videoHeight;c.width=Math.min(VW,720);c.height=Math.round(c.width*VH/VW);
@@ -127,26 +128,31 @@ const X=i=>F[i].hip.x*dir,vx=i=>(X(Math.min(N-1,i+2))-X(Math.max(0,i-2)))*FPS/4/
 let vm=0,vi=0;for(let i=0;i<N;i++){const q=vx(i);if(q>vm){vm=q;vi=i}}
 let tv=vi;while(tv>0&&vx(tv-1)>.9*vm)tv--;
 if(ti<0||Math.abs(ti-tv)>Math.round(.2*FPS))ti=tv;
+if(OV.ti!=null)ti=OV.ti;
 if(ti<=0)return;
 const an0=med(a0.map(f=>f.an.y));
 const s0=Math.max(0,ti-Math.round(.8*FPS));let bi=s0;for(let i=s0;i<=ti;i++)if(F[i].hip.y>F[bi].hip.y)bi=i;
+if(OV.bi!=null)bi=OV.bi;
 let hl=ti;for(let i=bi;i<ti;i++)if([0,1,2].every(d=>F[Math.min(N-1,i+d)].an.y<F[bi].an.y-.03*H)){hl=i;break}
 const spd=i=>{const a=F[Math.max(0,i-1)].wr,b=F[Math.min(N-1,i+1)].wr;return Math.hypot(b.x-a.x,b.y-a.y)/H*FPS/2};
 let pk=Math.max(0,bi-Math.round(.2*FPS)),mx=0;for(let i=pk;i<=ti;i++){const q=spd(i);if(q>mx){mx=q;pk=i}}
 let ai=pk;while(ai>Math.max(0,bi-FPS)&&spd(ai-1)>.15*mx)ai--;
+if(OV.ai!=null)ai=OV.ai;
 const ad=i=>Math.atan2(F[i].wr.y-F[i].sh.y,(F[i].wr.x-F[i].sh.x)*dir)*180/Math.PI,ba=i=>Math.atan2(F[i].an.y-F[i].sh.y,(F[i].sh.x-F[i].an.x)*dir)*180/Math.PI;
 let sw=-1,bd=1e9;for(let i=bi;i<=Math.min(N-1,ti+3);i++){if((F[i].wr.x-F[i].sh.x)*dir<=0)continue;const d=Math.abs(ad(i)-45);if(d<bd){bd=d;sw=i}}
 if(sw<0)sw=hl;
+if(OV.sw!=null)sw=OV.sw;
 const a2=Math.min(N-1,ti+Math.round(1.2*FPS));let ap=ti;for(let i=ti;i<=a2;i++)if(F[i].he.y<F[ap].he.y)ap=i;
 const a3=Math.min(N-1,ap+Math.round(.8*FPS));let hm=-1e9;for(let i=ap;i<=a3;i++)hm=Math.max(hm,F[i].he.y);
 let ld=a3;for(let i=ap;i<=a3;i++)if(F[i].he.y>=hm-.03*H){ld=i;break}
+if(OV.ld!=null)ld=OV.ld;
 const j=Math.min(N-1,ti+Math.round(FPS/30)),b=F[bi];
 let am=-1e9;for(let i=Math.max(0,bi-Math.round(.4*FPS));i<=Math.min(N-1,bi+3);i++)am=Math.max(am,F[i].an.y);
 let md=0;for(let i=ai;i<=ti;i++)if((F[i].wr.x-F[i].sh.x)*dir>0)md=Math.max(md,ad(i));
 let df=-1e9;for(let i=ti;i<=Math.min(N-1,ti+Math.round(.12*FPS));i++)if((F[i].wr.x-F[i].sh.x)*dir>0)df=Math.max(df,-ad(i)-ba(i));
 if(df<-1e8)df=-ad(j)-ba(j);
 M={heel:Math.max(0,(am-b.an.y)/H*100),hipOff:(b.hip.x-b.an.x)*dir/H*100,sync:(bi-ai)/FPS,dwell:(hl-bi)/FPS,armHeel:md,diff:df,body:ba(j),speed:(ti-ai)/FPS,s1:(hl-ai)/FPS,s2:(ti-hl)/FPS};
-E={ai,bi,sw,ti,ld,hl,ok:ai<=hl&&bi<=hl&&hl<=ti&&ai<=ti&&ti-bi>=Math.round(.1*FPS)}}
+E={ai,bi,sw,ti,ld,hl,ok:ai<=hl&&bi<=hl&&hl<=ti&&ai<=ti&&ti-bi>=Math.round(.1*FPS)};if(!Object.keys(OV).length)E0={...E}}
 
 function report(){
 const bad={},ok=[],fx=[],V=$('vl').checked;
@@ -164,7 +170,7 @@ if(M.speed>sr[1])sp+=`<div class="it g" style="border-color:var(--bad)"><b>너�
 const wn=E.ok?'':'<div class="it g" style="border-color:var(--bad)"><b>단계 감지가 불안정해요</b>뒤꿈치가 떨어지는 순간 등을 정확히 못 찾았어요. 아래 판정을 그대로 믿지 말고 5단계 캡처를 확인하세요.</div>';
 let h=wn+'<h2>고칠 점</h2>'+(fx.length?'<small>앞 단계 문제가 뒤 단계를 만들어요. 위에서부터 고치세요.</small>'+fx.sort((a,b)=>ORD.indexOf(a[0])-ORD.indexOf(b[0])).map(([ph,m,k])=>it(ph,m+vt(k))).join(''):(E.ok?'<div class="it g">기준 범위를 벗어난 곳이 없어요.</div>':''));
 h+=sp+'<h2>잘한 점 (이 자세를 유지하세요)</h2>'+(ok.length?ok.map(([ph,n,g,k])=>`<div class="it g"><b>${n}</b>${g}${vt(k)}</div>`).join(''):'<div class="it g">아직 기준을 채운 항목이 없어요.</div>');
-h+='<h2>5단계 캡처</h2><div class="ph">'+PH.map(([k,n])=>`<div data-f="${E[k]}"><img src="${SN[k]}" alt="${n}">${n}</div>`).join('')+'</div>';
+h+='<h2>5단계 캡처</h2><div class="ph">'+PH.map(([k,n])=>`<div data-f="${E[k]}"><img src="${SN[k]}" alt="${n}">${n}<br><small>${(E[k]/FPS).toFixed(2)}초</small></div>`).join('')+'</div>';
 $('rep').innerHTML=h;$('rep').querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});show(+e.dataset.f)});
 $('ev').innerHTML='';PH.forEach(([k,n])=>{const b=document.createElement('button');b.className='btn s';b.textContent=n;b.onclick=()=>show(E[k]);$('ev').append(b)})}
 $('vl').onchange=()=>{if(M)report()};
@@ -190,7 +196,10 @@ v.onpause=v.onended=()=>{$('pl').textContent='▶ 재생';if(F.length)draw()};
 $('pl').onclick=()=>{if(!F.length)return;if(v.paused){if(v.ended)v.currentTime=0;v.play();$('pl').textContent='⏸ 정지';tick()}else v.pause()};
 [1,.5,.25].forEach(r=>{const b=document.createElement('button');b.className='btn s'+(r===1?' on':'');b.textContent=r+'배속';b.onclick=()=>{v.playbackRate=r;[...$('sp').children].forEach(e=>e.classList.toggle('on',e===b))};$('sp').append(b)});
 
-$('sv').onclick=()=>{if(!M)return;db.push({l:$('lb').value,d:+$('ds').value||null,m:M});try{localStorage.setItem('sljdb',JSON.stringify(db))}catch(e){}rdb();$('sv').textContent='저장됨';setTimeout(()=>$('sv').textContent='저장',1200)};
+async function redo(){analyze();if(!E)return;st('다시 계산 중…');SN={};for(const k of ORD)SN[k]=await shot(E[k]);st('분석 완료');report();$('lrn').hidden=false}
+$('fx').onclick=async()=>{if(!F.length||!E)return;v.pause();const f=fr();OV[$('pe').value]=f;await redo();await show(f)};
+$('fxr').onclick=async()=>{if(!F.length)return;OV={};await redo();await show(0)};
+$('sv').onclick=()=>{if(!M)return;db.push({l:$('lb').value,d:+$('ds').value||null,m:M,e:E,e0:E0,fps:FPS});try{localStorage.setItem('sljdb',JSON.stringify(db))}catch(e){}rdb();$('sv').textContent='저장됨';setTimeout(()=>$('sv').textContent='저장',1200)};
 $('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='slj-data.json';a.click()};
 let rc=0;$('rs').onclick=()=>{if(!rc){rc=1;$('rs').textContent='정말 지울까요? 한 번 더 누르세요';setTimeout(()=>{rc=0;$('rs').textContent='학습 데이터 초기화'},4000)}else{db=[];try{localStorage.removeItem('sljdb')}catch(e){}rc=0;$('rs').textContent='초기화됨';rdb();if(M&&E)report()}};
 function rdb(){const n={};db.forEach(r=>n[r.l]=(n[r.l]||0)+1);const s=n['성공']||0;
